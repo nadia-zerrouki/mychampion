@@ -409,7 +409,7 @@ async function settings() {
 // ---------- pathway (licence and competition milestones, attendance) ----------
 // base: 'join' = date joined the club, 'lic' = Probationary Pistol Licence issue date. ongoing: open from the start.
 const MILESTONES = [
-  { id: 'L1', track: 'licence', base: 'join', mo: 0, goal: 'Club membership (probationary)', who: 'Pistol Club', rule: 'Club rule' },
+  { id: 'L1', track: 'licence', base: 'join', mo: 0, goal: 'Joined the club: probation starts', who: 'Pistol Club', rule: 'Club rule', auto: true, note: 'Done automatically from the date you joined, set in Settings' },
   { id: 'L2', track: 'licence', base: 'join', mo: 6, ongoing: true, goal: 'Supervised club training, at least monthly', who: 'Pistol Club', rule: 'Club rule' },
   { id: 'L3', track: 'licence', base: 'join', mo: 5, goal: 'Safe Handling Certificate', who: 'Pistol Club', rule: 'Club rule', note: 'Date estimated; confirm with the club' },
   { id: 'L4', track: 'licence', base: 'join', mo: 6, goal: 'Club sign-off and licence application', who: 'Pistol Club, then Firearms Registry', rule: 'Club rule', note: '6-month probation; confirm with the club' },
@@ -432,7 +432,7 @@ function msState(profile) {
     const baseDate = x.base === 'join' ? profile.joinDate : x.base === 'lic' ? profile.licenceDate : null;
     const due = baseDate ? addMonths(baseDate, x.mo) : null;
     const when = x.base === 'year' ? 'Every year' : due ? fmtDate(due) : x.base === 'lic' ? (x.mo ? `Licence +${x.mo} mo` : 'To confirm') : 'Set your club date';
-    return { ...x, due, when, doneOn: done[x.id] || null };
+    return { ...x, due, when, doneOn: x.auto ? (baseDate || null) : (done[x.id] || null) };
   });
   for (const track of ['licence', 'competition']) {
     const t = rows.filter(r => r.track === track);
@@ -462,7 +462,7 @@ async function milestonesPage(track) {
   const list = rows.map(r => `<li class="ms ${r.status}">
       <span class="ms-w">${r.doneOn ? `${icon('check', 14)} ${fmtDate(r.doneOn)}` : esc(r.when)}<em>${label[r.status]}</em></span>
       <span class="ms-g">${esc(r.goal)}<span class="ms-o">${esc(r.who)} · <span class="rule">${r.rule}</span></span>${extra(r)}</span>
-      <label class="ms-t" aria-label="Done: ${esc(r.goal)}"><input type="checkbox" data-ms="${r.id}"${r.doneOn ? ' checked' : ''}></label></li>`).join('');
+      ${r.auto ? '<span class="ms-t"></span>' : `<label class="ms-t" aria-label="Done: ${esc(r.goal)}"><input type="checkbox" data-ms="${r.id}"${r.doneOn ? ' checked' : ''}></label>`}</li>`).join('');
   const needDate = !profile.joinDate ? `<div class="card warn"><strong>Add the date you joined the club</strong><p class="hint">Milestone dates are worked out from it.</p><a class="btn sec" href="#/settings">Go to Settings</a></div>` : '';
   page(`<h1>${track === 'licence' ? 'Licence milestones' : 'Competition milestones'}</h1>
     <p class="hint">${nDone} of ${rows.length} done · tick a step when it's done</p>
