@@ -111,18 +111,18 @@ function chart(matches, target) {
   let avg = '';
   if (pts.length >= 5) {
     const a = totals.map((_, i) => i < 4 ? null : totals.slice(i - 4, i + 1).reduce((p, q) => p + q, 0) / 5);
-    avg = `<path d="${a.map((v, i) => v === null ? '' : `${a[i - 1] === null || i === 0 ? 'M' : 'L'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ')}" fill="none" stroke="#d4a72c" stroke-width="2.5"/>`;
+    avg = `<path d="${a.map((v, i) => v === null ? '' : `${a[i - 1] === null || i === 0 ? 'M' : 'L'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ')}" fill="none" style="stroke:var(--gold)" stroke-width="2.5" stroke-dasharray="1 0"/>`;
   }
-  const dots = totals.map((v, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5" fill="#111"/>`).join('');
-  const lab = (i) => `<text x="${x(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" class="cl">${fmtShort(pts[i].date)}</text>`;
+  const dots = totals.map((v, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5" style="fill:var(--ink)"/>`).join('');
+  const lab = (i) => `<text x="${x(i).toFixed(1)}" y="${H - 8}" text-anchor="${pts.length > 1 && i === pts.length - 1 ? 'end' : pts.length > 1 && i === 0 ? 'start' : 'middle'}" class="cl">${fmtShort(pts[i].date)}</text>`;
   const labels = pts.length <= 4 ? pts.map((_, i) => lab(i)).join('') : [0, pts.length - 1].map(lab).join('');
   return `<div class="card"><div class="card-h"><strong>Score progression</strong></div>
     <svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Match totals over time, target ${target}">
       <line x1="${L}" x2="${W - R}" y1="${y(hi)}" y2="${y(hi)}" class="grid"/><line x1="${L}" x2="${W - R}" y1="${y(lo)}" y2="${y(lo)}" class="grid"/>
       <text x="${L - 6}" y="${y(hi) + 4}" text-anchor="end" class="cl">${hi}</text><text x="${L - 6}" y="${y(lo) + 4}" text-anchor="end" class="cl">${lo}</text>
-      <line x1="${L}" x2="${W - R}" y1="${y(target)}" y2="${y(target)}" stroke="#6b7280" stroke-dasharray="5 4"/>
+      <line x1="${L}" x2="${W - R}" y1="${y(target)}" y2="${y(target)}" style="stroke:var(--mute)" stroke-dasharray="5 4"/>
       <text x="${W - R}" y="${y(target) - 5}" text-anchor="end" class="cl">Target ${target}</text>
-      ${avg}<path d="${line}" fill="none" stroke="#111" stroke-width="2"/>${dots}${labels}</svg>
+      ${avg}<path d="${line}" fill="none" style="stroke:var(--ink)" stroke-width="2"/>${dots}${labels}</svg>
     <p class="hint">${pts.length >= 5 ? '<span class="key gold"></span> Rolling average of the last 5 matches' : 'Rolling average line shows after 5 matches'}</p></div>`;
 }
 
@@ -145,17 +145,21 @@ async function home() {
   const draftRow = draft ? `<a class="mrow draft" href="${draft.editId ? `#/entry/${draft.editId}` : '#/entry'}"><span class="l"><span class="tbadge dash">…</span>${fmtDate(draft.date)}</span><span class="r"><span class="pill">Draft</span>${filled(draft.shots)} of 60 shots ${icon('chev', 16)}</span></a>` : '';
   const rows = matches.map(m => `<a class="mrow" href="#/match/${m.id}"><span class="l">${typeBadge(types, m.type)}${fmtDate(m.date)}</span>
     <span class="r"><strong>${total(m.shots)}</strong>&nbsp;· ${(total(m.shots) / 60).toFixed(1)}/shot · ${missText(misses(m.shots))}</span></a>`).join('');
-  const list = (draftRow || rows) ? `<div class="list">${draftRow}${rows}</div>` : `<div class="card empty"><strong>No matches yet</strong><p>Shot a scorecard? Enter it here.</p></div>`;
+  const list = (draftRow || rows)
+    ? `<details class="card fold session" open><summary><strong>Score session</strong><span class="hint">${matches.length} ${matches.length === 1 ? 'match' : 'matches'}</span></summary>
+        <p class="hint">Pistol Club · 10m Air Pistol. Tap a match to see its scorecard.</p><div class="list">${draftRow}${rows}</div></details>`
+    : `<div class="card empty"><strong>No matches yet</strong><p>Shot a scorecard? Enter it here.</p></div>`;
 
   page(`<h1>Hi, ${esc(profile.nickname)}</h1>
-    <div class="tiles">${tile('Matches', matches.length)}${tile('Latest', latest ?? '–')}${tile('Best', best ?? '–')}${tile('Gap to target', gapTxt, 'acc')}</div>
-    <div class="card"><label for="tg"><strong>My target score</strong></label>
-      <div class="row"><input id="tg" class="inp num" inputmode="numeric" value="${profile.target}" aria-describedby="tgh"> <span class="of">/ 600</span><button class="btn pri sm" id="tgs">Save</button></div>
-      <p class="hint" id="tgh">Sets the chart's target line and the Gap tile.</p><p class="err" id="tge" hidden></p></div>
     <a class="btn pri big" href="#/entry">${icon('plus')} ${matches.length || draft ? 'Add scorecard' : 'Add your first scorecard'}</a>
-    ${backupCard}
+    <div class="tiles">${tile('Latest', latest ?? '–')}${tile('Gap to target', gapTxt, 'acc')}${tile('Best', best ?? '–')}${tile('Matches', matches.length)}</div>
     ${chart(matches, profile.target)}
-    ${list}`, { tab: 'home' });
+    ${list}
+    <details class="card fold"><summary><strong>My target</strong><span class="hint">${profile.target} / 600</span></summary>
+      <label for="tg" class="hint">Target score out of 600</label>
+      <div class="row"><input id="tg" class="inp num" inputmode="numeric" value="${profile.target}" aria-describedby="tgh"> <span class="of">/ 600</span><button class="btn pri sm" id="tgs">Save</button></div>
+      <p class="hint" id="tgh">Sets the chart's target line and the Gap tile.</p><p class="err" id="tge" hidden></p></details>
+    ${backupCard}`, { tab: 'home' });
 
   document.getElementById('tgs').onclick = async () => {
     const v = Number(document.getElementById('tg').value.trim());
@@ -228,7 +232,7 @@ async function entry(editId) {
       <div class="counters"><span>Shot ${Math.min(n + 1, 60)} of 60</span><span>Total <strong>${tot}</strong> / 600</span><span>${missText(ms)}</span></div>
       <div class="grid">${grid}</div>
       <div class="keypad">${keys}</div>
-      <label class="photo-add">${icon('camera')} <span>${photoBlob || (existing && st.hasPhoto) ? 'Replace scorecard photo' : 'Add a photo of the scorecard (optional)'}</span><input type="file" id="ph" accept="image/*" hidden></label>
+      <label class="photo-add">${icon('camera')} <span>${photoBlob || (existing && st.hasPhoto) ? 'Replace the scorecard photo (kept as a record)' : 'Attach a photo of the scorecard (kept as a record)'}</span><input type="file" id="ph" accept="image/*" hidden></label>
       ${photoBlob ? '<p class="hint">Photo attached. It is saved with the match.</p>' : ''}
       <p class="hint">Photos are stored exactly as taken and may show identifying details, such as people's names, club names and reference numbers.</p>
       ${n < 60 ? `<p class="hint c">${60 - n} shots missing. Fill in every shot to save.</p>` : ''}
