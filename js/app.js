@@ -146,7 +146,7 @@ async function home() {
   const rows = matches.map(m => `<a class="mrow" href="#/match/${m.id}"><span class="l">${typeBadge(types, m.type)}${fmtDate(m.date)}</span>
     <span class="r"><strong>${total(m.shots)}</strong>&nbsp;· ${(total(m.shots) / 60).toFixed(1)}/shot · ${missText(misses(m.shots))}</span></a>`).join('');
   const list = (draftRow || rows)
-    ? `<details class="card fold session" open><summary><strong>Score session</strong><span class="hint">${matches.length} ${matches.length === 1 ? 'match' : 'matches'}</span></summary>
+    ? `<details class="card fold session"><summary><strong>Score session</strong><span class="hint">${matches.length} ${matches.length === 1 ? 'match' : 'matches'}</span></summary>
         <p class="hint">Pistol Club · 10m Air Pistol. Tap a match to see its scorecard.</p><div class="list">${draftRow}${rows}</div></details>`
     : `<div class="card empty"><strong>No matches yet</strong><p>Shot a scorecard? Enter it here.</p></div>`;
 
