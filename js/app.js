@@ -172,6 +172,7 @@ async function home() {
     : `<div class="card empty"><strong>No matches yet</strong><p>Shot a scorecard? Enter it here.</p></div>`;
 
   page(`<h1>Hi, ${esc(profile.nickname)}</h1>
+    <a class="btn pri big" href="#/entry">${icon('plus')} ${matches.length || draft ? 'Add scorecard' : 'Add your first scorecard'}</a>
     <div class="tiles">${tile('Latest', latest ?? '–')}${tile(gap !== null && gap < 0 ? 'Above target' : 'Gap to target', gapTxt, 'acc ' + (gap === null ? '' : gap > 0 ? 'bad' : gap === 0 ? 'zero' : 'ok'))}${tile('Best', best ?? '–')}${tile('Matches', matches.length)}</div>
     ${chart(matches, profile.target)}
     ${list}
