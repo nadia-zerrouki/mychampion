@@ -492,7 +492,7 @@ async function attendancePage() {
   const past = months.filter(k => k < now), missed = past.filter(k => !has.has(k)).length;
   page(`<h1>Attendance</h1>
     <p class="hint">${months.filter(k => has.has(k)).length} of ${months.length} ${months.length === 1 ? 'month' : 'months'} with a match${missed ? ` · ${missed} missed` : ''}</p>
-    <div class="card">${body}<p class="hint" style="margin-top:12px"><span class="month on">Blue</span> a month with a match · <span class="month off">Red</span> a past month without one · Club rule: shoot at least monthly.</p></div>`);
+    <div class="card">${body}<p class="hint" style="margin-top:12px"><span class="month on">Blue</span> a month with a match · <span class="month off">Red</span> a past month without one · Club rule: practise at least once a month.</p></div>`);
 }
 
 
