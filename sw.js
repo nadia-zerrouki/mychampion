@@ -1,5 +1,5 @@
 // Keeps MyChampion working with no connection: the app's own files are cached on the device.
-const CACHE = 'mychampion-v0.3.0';
+const CACHE = 'mychampion-v0.3.1';
 const FILES = ['./', './index.html', './css/style.css', './js/app.js', './js/data.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 

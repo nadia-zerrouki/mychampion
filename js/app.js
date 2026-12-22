@@ -495,6 +495,33 @@ async function attendancePage() {
     <div class="card">${body}<p class="hint" style="margin-top:12px"><span class="month on">Blue</span> a month with a match · <span class="month off">Red</span> a past month without one · Club rule: shoot at least monthly.</p></div>`);
 }
 
+
+// ---------- key dates pop-up: shown once when the club date is missing ----------
+async function keyDatesPrompt() {
+  const [profile, meta] = await Promise.all([data.getProfile(), data.getMeta()]);
+  if (profile.joinDate || meta.keyDatesAsked || document.querySelector('.modal-back')) return;
+  const d = document.createElement('div');
+  d.className = 'modal-back';
+  d.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="kdt"><h2 id="kdt">Your key dates</h2>
+    <p class="hint">Your licence and competition milestones are worked out from these dates. You can change them any time in Settings.</p>
+    <label class="fld">Date you joined the club<input type="date" id="kj" class="inp" max="${todayStr()}"></label>
+    <label class="fld">Probationary Pistol Licence issue date<input type="date" id="kl" class="inp" max="${todayStr()}"></label>
+    <p class="hint">Leave the licence date empty if you don't have your licence yet.</p><p class="err" id="kde" hidden></p>
+    <div class="row2"><button class="btn sec" data-a="skip">Later</button><button class="btn pri" data-a="save">Save dates</button></div></div>`;
+  document.body.appendChild(d);
+  d.querySelector('#kj').focus();
+  d.addEventListener('click', async e => {
+    const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+    if (a === 'save') {
+      const j = d.querySelector('#kj').value, l = d.querySelector('#kl').value;
+      if (!j) { const er = d.querySelector('#kde'); er.textContent = 'Add the date you joined the club, or tap Later.'; er.hidden = false; return; }
+      const p = await data.getProfile(); await data.saveProfile({ ...p, joinDate: j, licenceDate: l || p.licenceDate });
+      toast('Key dates saved');
+    }
+    await data.setMeta({ keyDatesAsked: true }); d.remove(); route();
+  });
+}
+
 // ---------- router ----------
 async function route() {
   document.onkeydown = null;
@@ -510,6 +537,7 @@ async function route() {
     else if (h === '#/competition') await milestonesPage('competition');
     else if (h === '#/attendance') await attendancePage();
     else location.hash = '#/';
+    if (!/^#\/entry/.test(location.hash || '#/')) await keyDatesPrompt();
   } catch (err) {
     console.error(err);
     $app.innerHTML = `<main class="main"><h1>Something went wrong</h1><p>${esc(err.message)}</p><a class="btn pri" href="#/">Back to the main page</a></main>`;
