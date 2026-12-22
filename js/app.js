@@ -229,6 +229,7 @@ async function entry(editId) {
   const persist = () => data.saveDraft({ editId: st.editId, date: st.date, type: st.type, shots: st.shots, inner: st.inner, cursor: st.cursor, photoBlob });
 
   const render = () => {
+    const keepY = window.scrollY;
     const n = filled(st.shots), tot = total(st.shots), ms = misses(st.shots);
     let grid = '';
     for (let s = 0; s < 6; s++) {
@@ -263,7 +264,15 @@ async function entry(editId) {
       ${n < 60 ? `<p class="hint c">${60 - n} shots missing. Fill in every shot to save.</p>` : ''}
       <div class="row2"><button class="btn sec" id="cancel">Cancel</button><button class="btn pri" id="save" ${n < 60 ? 'disabled' : ''}>Save match</button></div>`,
       { back: existing ? `#/match/${existing.id}` : '#/', tab: existing ? 'other' : 'entry' });
+    window.scrollTo(0, keepY);
 
+    // Keep the whole keypad visible just above the bottom bar, and the current box in view above the keypad
+    const tabs = document.querySelector('nav.tabs'), kp = document.querySelector('.keypad');
+    const tabH = tabs ? tabs.offsetHeight : 0;
+    kp.style.bottom = tabH + 'px';
+    document.documentElement.style.setProperty('--kp', (kp.offsetHeight + tabH + 8) + 'px');
+    const cur = document.querySelector('.cell.cur');
+    if (cur) { const r = cur.getBoundingClientRect(), limit = window.innerHeight - kp.offsetHeight - tabH - 8; if (r.bottom > limit || r.top < 64) cur.scrollIntoView({ block: 'nearest' }); }
     document.querySelectorAll('.cell').forEach(b => b.onclick = () => { st.cursor = Number(b.dataset.i); render(); persist(); });
     document.querySelectorAll('.key').forEach(b => b.onclick = () => press(b.dataset.k));
     document.getElementById('dt').onchange = e => {

@@ -151,3 +151,4 @@ h1::after { content: ""; display: block; width: 36px; height: 2px; background: v
 .month.on { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
 .month.off { border-color: #6b2f2c; color: #d9736e; }
 .month.cur { border-style: dashed; }
+.cell { scroll-margin-top: 64px; scroll-margin-bottom: var(--kp, 220px); }
