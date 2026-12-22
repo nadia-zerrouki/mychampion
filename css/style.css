@@ -119,3 +119,4 @@ h1::after { content: ""; display: block; width: 36px; height: 2px; background: v
 .fold[open] summary strong { color: var(--gold); }
 .fold summary .hint { margin-left: auto; }
 .session .list { box-shadow: none; }
+.tile.bad strong { color: #d9736e; } .tile.ok strong { color: #7fbf8f; } .tile.zero strong { color: #7fa8d9; }
