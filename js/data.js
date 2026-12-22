@@ -52,7 +52,7 @@ export const DEFAULT_TYPES = [
 
 export async function getProfile() {
   const p = (await kvGet('profile')) || {};
-  return { nickname: p.nickname || 'Champion', target: p.target || 400, typeMeanings: p.typeMeanings || {} };
+  return { ...p, nickname: p.nickname || 'Champion', target: p.target || 400, typeMeanings: p.typeMeanings || {}, joinDate: p.joinDate || '', licenceDate: p.licenceDate || '', msDone: p.msDone || {} };
 }
 export async function saveProfile(p) { await kvSet('profile', p); }
 

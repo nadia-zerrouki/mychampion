@@ -27,6 +27,12 @@ const ICON = {
   download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   upload: '<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>',
   chev: '<path d="M9 6l6 6-6 6"/>',
+  check: '<path d="M5 12l5 5 9-10"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  flag: '<path d="M5 21V4h11l-2 4 2 4H5"/>',
+  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/>',
+  cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
 };
 const icon = (name, size = 20) => `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</svg>`;
 const LAUREL = (() => {
@@ -48,16 +54,31 @@ function typesWithMeanings(profile) {
   return data.DEFAULT_TYPES.map(t => ({ ...t, meaning: profile.typeMeanings[t.id] || t.meaning }));
 }
 
+const MENU = [['#/', 'home', 'Home'], ['#/entry', 'plus', 'Add scorecard'], ['#/licence', 'flag', 'Licence milestones'], ['#/competition', 'trophy', 'Competition milestones'], ['#/attendance', 'cal', 'Attendance'], ['#/settings', 'gear', 'Settings']];
 function header(back) {
-  return `<header class="top">${back ? `<a class="back" href="${back}" aria-label="Back">${icon('back')}<span>Back</span></a>` : '<span class="back-space"></span>'}
-    <div class="brand">${LAUREL}<span>MyChampion</span></div><span class="back-space"></span></header>`;
+  return `<header class="top"><button class="menu-btn" id="mnu" aria-label="Open menu" aria-expanded="false">${icon('menu', 22)}</button>
+    <div class="brand">${LAUREL}<span>MyChampion</span></div>${back ? `<a class="back" href="${back}" aria-label="Back">${icon('back')}<span>Back</span></a>` : '<span class="back-space"></span>'}</header>`;
+}
+function openMenu() {
+  const cur = location.hash || '#/';
+  const d = document.createElement('div');
+  d.className = 'drawer-back';
+  d.innerHTML = `<nav class="drawer" aria-label="Menu"><div class="drawer-h"><div class="brand">${LAUREL}<span>MyChampion</span></div><button class="menu-btn" data-x aria-label="Close menu">${icon('close', 22)}</button></div>
+    ${MENU.map(([h, ic, l]) => `<a href="${h}" class="${cur === h ? 'on' : ''}">${icon(ic)}<span>${l}</span></a>`).join('')}</nav>`;
+  document.body.appendChild(d);
+  document.getElementById('mnu')?.setAttribute('aria-expanded', 'true');
+  const close = () => { d.remove(); document.getElementById('mnu')?.setAttribute('aria-expanded', 'false'); };
+  d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-x]') || e.target.closest('a')) close(); });
+  d.querySelector('a.on, a')?.focus();
 }
 function tabbar(active) {
-  const item = (href, name, label) => `<a href="${href}" class="${active === name ? 'on' : ''}" ${active === name ? 'aria-current="page"' : ''}>${icon(name)}<span>${label}</span></a>`;
-  return `<nav class="tabs">${item('#/', 'home', 'Home')}${item('#/settings', 'gear', 'Settings')}</nav>`;
+  const item = (href, name, label, key) => `<a href="${href}" class="${active === key ? 'on' : ''}" ${active === key ? 'aria-current="page"' : ''}>${icon(name)}<span>${label}</span></a>`;
+  return `<nav class="tabs">${item('#/', 'home', 'Home', 'home')}${item('#/entry', 'plus', 'Add scorecard', 'entry')}</nav>`;
 }
-function page(inner, { back = null, tab = null } = {}) {
+function page(inner, { back = null, tab = 'other' } = {}) {
+  document.querySelector('.drawer-back')?.remove();
   $app.innerHTML = `${header(back)}<main class="main">${inner}</main>${tab ? tabbar(tab) : ''}`;
+  document.getElementById('mnu').onclick = openMenu;
   window.scrollTo(0, 0);
 }
 
@@ -151,7 +172,6 @@ async function home() {
     : `<div class="card empty"><strong>No matches yet</strong><p>Shot a scorecard? Enter it here.</p></div>`;
 
   page(`<h1>Hi, ${esc(profile.nickname)}</h1>
-    <a class="btn pri big" href="#/entry">${icon('plus')} ${matches.length || draft ? 'Add scorecard' : 'Add your first scorecard'}</a>
     <div class="tiles">${tile('Latest', latest ?? '–')}${tile(gap !== null && gap < 0 ? 'Above target' : 'Gap to target', gapTxt, 'acc ' + (gap === null ? '' : gap > 0 ? 'bad' : gap === 0 ? 'zero' : 'ok'))}${tile('Best', best ?? '–')}${tile('Matches', matches.length)}</div>
     ${chart(matches, profile.target)}
     ${list}
@@ -237,7 +257,7 @@ async function entry(editId) {
       <p class="hint">Photos are stored exactly as taken and may show identifying details, such as people's names, club names and reference numbers.</p>
       ${n < 60 ? `<p class="hint c">${60 - n} shots missing. Fill in every shot to save.</p>` : ''}
       <div class="row2"><button class="btn sec" id="cancel">Cancel</button><button class="btn pri" id="save" ${n < 60 ? 'disabled' : ''}>Save match</button></div>`,
-      { back: existing ? `#/match/${existing.id}` : '#/' });
+      { back: existing ? `#/match/${existing.id}` : '#/', tab: existing ? 'other' : 'entry' });
 
     document.querySelectorAll('.cell').forEach(b => b.onclick = () => { st.cursor = Number(b.dataset.i); render(); persist(); });
     document.querySelectorAll('.key').forEach(b => b.onclick = () => press(b.dataset.k));
@@ -318,7 +338,7 @@ async function matchDetail(id) {
     <div class="card"><div class="card-h"><strong>Scorecard photo</strong></div>
       ${photoUrl ? `<img class="photo" src="${photoUrl}" alt="Scorecard photo for ${fmtDate(m.date)}">` : '<p class="hint">No photo. Add one by editing the shots.</p>'}
       <button class="btn sec" id="dph" ${photoUrl ? '' : 'disabled'}>${icon('bin', 18)} Delete photo</button></div>
-    <button class="btn danger-out" id="dm">${icon('bin', 18)} Delete match</button>`, { back: '#/', tab: 'home' });
+    <button class="btn danger-out" id="dm">${icon('bin', 18)} Delete match</button>`, { back: '#/', tab: 'other' });
 
   document.getElementById('ty').onchange = async e => { await data.saveMatch({ ...m, type: e.target.value ? Number(e.target.value) : null }); toast('Match type saved'); };
   document.getElementById('dph').onclick = async () => {
@@ -338,6 +358,10 @@ async function settings() {
       <p class="hint">This is your custom name, shown across MyChampion. Pick a nickname; it doesn't need to be your real name.</p>
       <label class="fld">Target score<input id="tg" class="inp num" inputmode="numeric" value="${profile.target}"></label>
       <p class="err" id="pe" hidden></p><button class="btn pri" id="ps">Save</button></div>
+    <h2 class="sec">Pathway</h2>
+    <div class="card"><label class="fld">Date you joined the club<input type="date" id="jd" class="inp" value="${profile.joinDate}" max="${todayStr()}"></label>
+      <label class="fld">Probationary Pistol Licence issue date (once you have it)<input type="date" id="ld" class="inp" value="${profile.licenceDate}" max="${todayStr()}"></label>
+      <p class="hint">Your milestone dates are worked out from these. You can correct them any time.</p><button class="btn pri" id="pws">Save pathway dates</button></div>
     <h2 class="sec">What match types mean</h2>
     <div class="card">${types.map(t => `<label class="fld trow2">${typeBadge(types, t.id)}<input class="inp" data-t="${t.id}" maxlength="40" value="${esc(profile.typeMeanings[t.id] || '')}" placeholder="${esc(data.DEFAULT_TYPES[t.id - 1].meaning)}"></label>`).join('')}
       <p class="hint">Leave a box empty to use the standard meaning.</p><button class="btn pri" id="ts">Save meanings</button></div>
@@ -350,13 +374,16 @@ async function settings() {
       <p class="hint">Restoring adds the matches from the file. A match already on this device is replaced only if the file's copy is newer. Use this to move your matches to another device.</p></div>
     <div class="card"><strong>Delete everything on this device</strong><p class="hint">Removes all matches, photos and settings from this device. Download a backup first if you want to keep them.</p>
       <button class="btn danger-out" id="del">${icon('bin', 18)} Delete everything</button></div>
-    <p class="hint c">MyChampion · personal release · version ${window.MC_VERSION}</p>`, { tab: 'gear' });
+    <p class="hint c">MyChampion · personal release · version ${window.MC_VERSION}</p>`, { tab: 'other' });
 
   document.getElementById('ps').onclick = async () => {
     const nn = document.getElementById('nn').value.trim(), tg = Number(document.getElementById('tg').value.trim()), e = document.getElementById('pe');
     if (nn.length < 1 || nn.length > 30) { e.textContent = 'Choose a nickname of 1 to 30 characters.'; e.hidden = false; return; }
     if (!Number.isInteger(tg) || tg < 1 || tg > 600) { e.textContent = 'Enter a whole number from 1 to 600.'; e.hidden = false; return; }
     await data.saveProfile({ ...profile, nickname: nn, target: tg }); toast('Saved'); settings();
+  };
+  document.getElementById('pws').onclick = async () => {
+    await data.saveProfile({ ...profile, joinDate: document.getElementById('jd').value, licenceDate: document.getElementById('ld').value }); toast('Pathway dates saved'); settings();
   };
   document.getElementById('ts').onclick = async () => {
     const tm = {};
@@ -378,6 +405,96 @@ async function settings() {
   };
 }
 
+
+// ---------- pathway (licence and competition milestones, attendance) ----------
+// base: 'join' = date joined the club, 'lic' = Probationary Pistol Licence issue date. ongoing: open from the start.
+const MILESTONES = [
+  { id: 'L1', track: 'licence', base: 'join', mo: 0, goal: 'Club membership (probationary)', who: 'Pistol Club', rule: 'Club rule' },
+  { id: 'L2', track: 'licence', base: 'join', mo: 6, ongoing: true, goal: 'Supervised club training, at least monthly', who: 'Pistol Club', rule: 'Club rule' },
+  { id: 'L3', track: 'licence', base: 'join', mo: 5, goal: 'Safe Handling Certificate', who: 'Pistol Club', rule: 'Club rule', note: 'Date estimated; confirm with the club' },
+  { id: 'L4', track: 'licence', base: 'join', mo: 6, goal: 'Club sign-off and licence application', who: 'Pistol Club, then Firearms Registry', rule: 'Club rule', note: '6-month probation; confirm with the club' },
+  { id: 'L5', track: 'licence', base: 'lic', mo: 0, goal: 'Probationary Pistol Licence issued, 12 months', who: 'Firearms Registry', rule: 'Law', note: 'Add the issue date in Settings once you have it' },
+  { id: 'L6', track: 'licence', base: 'lic', mo: 6, goal: 'Pistol safety course and 3 recorded competition shoots', who: 'Pistol Club, then Firearms Registry', rule: 'Law' },
+  { id: 'L7', track: 'licence', base: 'lic', mo: 6, goal: 'Safe storage inspection', who: 'Local police', rule: 'Law' },
+  { id: 'L8', track: 'licence', base: 'lic', mo: 9, goal: 'Apply for the full Category H licence', who: 'Firearms Registry', rule: 'Law' },
+  { id: 'L9', track: 'licence', base: 'lic', mo: 12, goal: 'Full Category H licence, 5 years', who: 'Firearms Registry', rule: 'Law' },
+  { id: 'C1', track: 'competition', base: 'join', mo: 6, ongoing: true, goal: 'Average your target score per match', who: 'Your target', rule: 'Personal' },
+  { id: 'C2', track: 'competition', base: 'lic', mo: 6, goal: 'Permit to Acquire, up to 2 pistols', who: 'Firearms Registry', rule: 'Law' },
+  { id: 'C3', track: 'competition', base: 'lic', mo: 7, goal: 'Own air pistol registered', who: 'Firearms Registry', rule: 'Law' },
+  { id: 'C4', track: 'competition', base: 'year', ongoing: true, goal: '6 competition matches a year, reported at the end of June', who: 'Pistol Club, then Firearms Registry', rule: 'Law' },
+];
+const addMonths = (s, n) => { const [y, m, d] = s.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1 + n, 1)); const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`; };
+function yearStart() { const t = todayStr(); const y = Number(t.slice(0, 4)); return t.slice(5) >= '07-01' ? `${y}-07-01` : `${y - 1}-07-01`; }
+function msState(profile) {
+  const today = todayStr();
+  const done = profile.msDone || {};
+  const rows = MILESTONES.map(x => {
+    const baseDate = x.base === 'join' ? profile.joinDate : x.base === 'lic' ? profile.licenceDate : null;
+    const due = baseDate ? addMonths(baseDate, x.mo) : null;
+    const when = x.base === 'year' ? 'Every year' : due ? fmtDate(due) : x.base === 'lic' ? (x.mo ? `Licence +${x.mo} mo` : 'To confirm') : 'Set your club date';
+    return { ...x, due, when, doneOn: done[x.id] || null };
+  });
+  for (const track of ['licence', 'competition']) {
+    const t = rows.filter(r => r.track === track);
+    const waiting = r => r.base === 'lic' && !profile.licenceDate && r.id !== 'L5';
+    const firstOpen = t.find(r => !r.doneOn && !r.ongoing && !waiting(r));
+    for (const r of t) {
+      if (r.doneOn) r.status = 'done';
+      else if (r.due && r.due < today && r.base !== 'year') r.status = 'behind';
+      else if (!waiting(r) && (r.ongoing || r === firstOpen)) r.status = 'now';
+      else r.status = 'later';
+    }
+  }
+  return rows;
+}
+const COMP_TYPES = [2, 3, 4, 5, 6];
+async function milestonesPage(track) {
+  const [profile, matches] = await Promise.all([data.getProfile(), data.listMatches()]);
+  const rows = msState(profile).filter(r => r.track === track);
+  const nDone = rows.filter(r => r.doneOn).length;
+  const label = { done: 'Done', now: 'Open now', behind: 'Behind', later: 'Not open yet' };
+  const extra = r => {
+    if (r.id === 'C1') { const last = matches.slice(0, 5); return last.length ? `<span class="ms-x">Your average over the last ${last.length} ${last.length === 1 ? 'match' : 'matches'}: ${Math.round(last.reduce((a, m) => a + total(m.shots), 0) / last.length)} / 600 · target ${profile.target}</span>` : ''; }
+    if (r.id === 'C4') { const ys = yearStart(); const n = matches.filter(m => m.date >= ys && COMP_TYPES.includes(m.type)).length; const untagged = matches.filter(m => m.date >= ys && !m.type).length;
+      return `<span class="ms-x">${n} of 6 since ${fmtDate(ys)}${untagged ? ` · ${untagged} ${untagged === 1 ? 'match has' : 'matches have'} no match type yet` : ''}</span>`; }
+    return r.note ? `<span class="ms-x">${esc(r.note)}</span>` : '';
+  };
+  const list = rows.map(r => `<li class="ms ${r.status}">
+      <span class="ms-w">${r.doneOn ? `${icon('check', 14)} ${fmtDate(r.doneOn)}` : esc(r.when)}<em>${label[r.status]}</em></span>
+      <span class="ms-g">${esc(r.goal)}<span class="ms-o">${esc(r.who)} · <span class="rule">${r.rule}</span></span>${extra(r)}</span>
+      <label class="ms-t" aria-label="Done: ${esc(r.goal)}"><input type="checkbox" data-ms="${r.id}"${r.doneOn ? ' checked' : ''}></label></li>`).join('');
+  const needDate = !profile.joinDate ? `<div class="card warn"><strong>Add the date you joined the club</strong><p class="hint">Milestone dates are worked out from it.</p><a class="btn sec" href="#/settings">Go to Settings</a></div>` : '';
+  page(`<h1>${track === 'licence' ? 'Licence milestones' : 'Competition milestones'}</h1>
+    <p class="hint">${nDone} of ${rows.length} done · tick a step when it's done</p>
+    ${needDate}
+    <div class="card"><ul class="mslist">${list}</ul></div>
+    <p class="hint">Law steps follow NSW firearms rules; Club rule steps follow Pistol Club's handout. This tracker is a guide only: check dates with the club and the Firearms Registry.</p>`);
+  document.querySelectorAll('[data-ms]').forEach(cb => cb.onchange = async () => {
+    const p = await data.getProfile(); const md = { ...(p.msDone || {}) };
+    const r = rows.find(x => x.id === cb.dataset.ms);
+    if (cb.checked) md[cb.dataset.ms] = r.due && r.due <= todayStr() && !r.ongoing ? r.due : todayStr(); else delete md[cb.dataset.ms];
+    await data.saveProfile({ ...p, msDone: md }); milestonesPage(track);
+  });
+}
+async function attendancePage() {
+  const [profile, matches] = await Promise.all([data.getProfile(), data.listMatches()]);
+  const now = todayStr().slice(0, 7);
+  const first = [profile.joinDate, ...matches.map(m => m.date)].filter(Boolean).sort()[0];
+  let months = [];
+  if (first) { let k = first.slice(0, 7); while (k <= now) { months.push(k); k = addMonths(k + '-01', 1).slice(0, 7); } }
+  const has = new Set(matches.map(m => m.date.slice(0, 7)));
+  const count = k => matches.filter(m => m.date.startsWith(k)).length;
+  const years = [...new Set(months.map(k => k.slice(0, 4)))];
+  const body = months.length ? years.map(y => `<h2 class="sec">${y}</h2><div class="months">${months.filter(k => k.startsWith(y)).map(k => {
+      const on = has.has(k), cur = k === now; const c = count(k);
+      return `<span class="month ${on ? 'on' : cur ? 'cur' : 'off'}" title="${c} ${c === 1 ? 'match' : 'matches'}">${MONTHS[Number(k.slice(5)) - 1]}${on ? ` · ${c}` : ''}</span>`; }).join('')}</div>`).join('')
+    : `<p class="hint">Your months appear after your first match, or once you add the date you joined the club in Settings.</p>`;
+  const past = months.filter(k => k < now), missed = past.filter(k => !has.has(k)).length;
+  page(`<h1>Attendance</h1>
+    <p class="hint">${months.filter(k => has.has(k)).length} of ${months.length} ${months.length === 1 ? 'month' : 'months'} with a match${missed ? ` · ${missed} missed` : ''}</p>
+    <div class="card">${body}<p class="hint" style="margin-top:12px"><span class="month on">Blue</span> a month with a match · <span class="month off">Red</span> a past month without one · Club rule: shoot at least monthly.</p></div>`);
+}
+
 // ---------- router ----------
 async function route() {
   document.onkeydown = null;
@@ -389,6 +506,9 @@ async function route() {
     else if ((m = h.match(/^#\/entry\/(.+)$/))) await entry(decodeURIComponent(m[1]));
     else if ((m = h.match(/^#\/match\/(.+)$/))) await matchDetail(decodeURIComponent(m[1]));
     else if (h === '#/settings') await settings();
+    else if (h === '#/licence') await milestonesPage('licence');
+    else if (h === '#/competition') await milestonesPage('competition');
+    else if (h === '#/attendance') await attendancePage();
     else location.hash = '#/';
   } catch (err) {
     console.error(err);
