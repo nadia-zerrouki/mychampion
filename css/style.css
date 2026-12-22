@@ -88,9 +88,12 @@ p { margin: 6px 0; line-height: 1.45; }
 .cell { height: 34px; border: 1px solid #2f3746; border-radius: 6px; background: var(--field); font: inherit; font-size: 16px; font-weight: 600; color: var(--ink); padding: 0; }
 .cell.cur { border: 2.5px solid var(--gold); background: var(--gold-soft); }
 .cell.miss { color: var(--red); }
-.keypad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; position: sticky; bottom: 0; background: var(--bg); padding: 6px 0; }
+.keypad { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; position: sticky; bottom: 0; background: var(--bg); padding: 6px 0; }
 .key { height: 50px; border: 1px solid #2f3746; border-radius: 10px; background: var(--panel); font: inherit; font-size: 18px; font-weight: 700; color: var(--ink); }
-.key[data-k="0"] { color: var(--red); font-size: 15px; }
+.key[data-k="0"] { color: var(--red); }
+.key.x { color: var(--gold); border-color: var(--pri-line); }
+.key.del { grid-column: span 3; }
+.trow span.inx { color: var(--gold); }
 .photo-add { display: flex; align-items: center; gap: 8px; min-height: 48px; border: 1px dashed var(--ink2); border-radius: 10px; padding: 0 12px; cursor: pointer; font-weight: 600; }
 
 .stable { display: flex; flex-direction: column; gap: 6px; }

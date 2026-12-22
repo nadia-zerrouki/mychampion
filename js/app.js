@@ -14,7 +14,8 @@ const filled = shots => shots.filter(v => v !== null && v !== undefined).length;
 const missText = n => `${n} ${n === 1 ? 'miss' : 'misses'}`;
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'm' + Date.now() + Math.random().toString(16).slice(2));
 const idx = (s, r, p) => s * 10 + r * 5 + p;
-const shotText = v => v === null || v === undefined ? '' : v === 0 ? '–' : String(v);
+const shotText = (v, x) => v === null || v === undefined ? '' : v === 0 ? '0' : v === 10 && x ? '10x' : String(v);
+const innerCount = m => (m.innerTens || []).length;
 
 const ICON = {
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -165,7 +166,7 @@ async function home() {
 
   const draftRow = draft ? `<a class="mrow draft" href="${draft.editId ? `#/entry/${draft.editId}` : '#/entry'}"><span class="l"><span class="tbadge dash">…</span>${fmtDate(draft.date)}</span><span class="r"><span class="pill">Draft</span>${filled(draft.shots)} of 60 shots ${icon('chev', 16)}</span></a>` : '';
   const rows = matches.map(m => `<a class="mrow" href="#/match/${m.id}"><span class="l">${typeBadge(types, m.type)}${fmtDate(m.date)}</span>
-    <span class="r"><strong>${total(m.shots)}</strong>&nbsp;· ${(total(m.shots) / 60).toFixed(1)}/shot · ${missText(misses(m.shots))}</span></a>`).join('');
+    <span class="r"><strong>${total(m.shots)}</strong>${innerCount(m) ? `&nbsp;· ${innerCount(m)}x` : ''}&nbsp;· ${(total(m.shots) / 60).toFixed(1)}/shot · ${missText(misses(m.shots))}</span></a>`).join('');
   const list = (draftRow || rows)
     ? `<details class="card fold session"><summary><strong>Score session</strong><span class="hint">${matches.length} ${matches.length === 1 ? 'match' : 'matches'}</span></summary>
         <p class="hint">Pistol Club · 10m Air Pistol. Tap a match to see its scorecard.</p><div class="list">${draftRow}${rows}</div></details>`
@@ -211,9 +212,9 @@ async function entry(editId) {
   if (editId) {
     existing = await data.getMatch(editId);
     if (!existing) { location.hash = '#/'; return; }
-    st = draft && draft.editId === editId ? draft : { editId, date: existing.date, type: existing.type ?? null, shots: [...existing.shots], cursor: 0, hasPhoto: false };
+    st = draft && draft.editId === editId ? draft : { editId, date: existing.date, type: existing.type ?? null, shots: [...existing.shots], inner: (existing.innerTens || []).slice(), cursor: 0, hasPhoto: false };
   } else {
-    st = draft && !draft.editId ? draft : { editId: null, date: todayStr(), type: null, shots: Array(60).fill(null), cursor: 0, hasPhoto: false };
+    st = draft && !draft.editId ? draft : { editId: null, date: todayStr(), type: null, shots: Array(60).fill(null), inner: [], cursor: 0, hasPhoto: false };
     if (draft && draft.editId) { // another match is mid-edit; keep it and start a new card only after confirmation
       const ok = await confirmBox('Unsaved changes', 'You have unsaved changes to another match. Discard them and start a new scorecard?', 'Discard', true);
       if (!ok) { location.hash = `#/entry/${draft.editId}`; return; }
@@ -221,8 +222,11 @@ async function entry(editId) {
     }
   }
   let photoBlob = st.photoBlob || null;
+  st.inner = st.inner || [];
+  const isX = i => st.inner.includes(i);
+  const setX = (i, on) => { st.inner = st.inner.filter(j => j !== i); if (on) st.inner.push(i); st.inner.sort((a, b) => a - b); };
 
-  const persist = () => data.saveDraft({ editId: st.editId, date: st.date, type: st.type, shots: st.shots, cursor: st.cursor, photoBlob });
+  const persist = () => data.saveDraft({ editId: st.editId, date: st.date, type: st.type, shots: st.shots, inner: st.inner, cursor: st.cursor, photoBlob });
 
   const render = () => {
     const n = filled(st.shots), tot = total(st.shots), ms = misses(st.shots);
@@ -235,22 +239,22 @@ async function entry(editId) {
         for (let p = 0; p < 5; p++) {
           const i = idx(s, r, p), v = st.shots[i];
           rTot += v ?? 0;
-          cells += `<button class="cell${i === st.cursor ? ' cur' : ''}${v === 0 ? ' miss' : ''}" data-i="${i}" aria-label="Series ${s + 1}, row ${r + 1}, shot ${p + 1}: ${v === null ? 'empty' : v === 0 ? 'miss' : v}">${shotText(v)}</button>`;
+          cells += `<button class="cell${i === st.cursor ? ' cur' : ''}${v === 0 ? ' miss' : ''}" data-i="${i}" aria-label="Series ${s + 1}, row ${r + 1}, shot ${p + 1}: ${v === null ? 'empty' : v === 0 ? 'miss' : v === 10 && isX(i) ? 'inner 10' : v}">${shotText(v, isX(i))}</button>`;
         }
         sTot += rTot;
         rowsH += `<div class="grow">${cells}<span class="rt">${rTot || ''}</span></div>`;
       }
       grid += `<div class="series"><span class="sl">S${s + 1}</span><div class="srows">${rowsH}</div><span class="stot">${sTot || ''}</span></div>`;
     }
-    const keys = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(k => `<button class="key" data-k="${k}">${k}</button>`).join('') +
-      `<button class="key" data-k="0" aria-label="Miss">– miss</button><button class="key" data-k="del" aria-label="Delete shot">⌫</button>`;
+    const keys = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(k => `<button class="key" data-k="${k}"${k === 0 ? ' aria-label="0, miss"' : ''}>${k}</button>`).join('') +
+      `<button class="key x" data-k="x" aria-label="10x, inner 10">10x</button><button class="key del" data-k="del" aria-label="Delete shot">⌫</button>`;
     page(`<div class="eh"><div><h1>${existing ? 'Edit scorecard' : 'New scorecard'}</h1><span class="hint">Saved on this phone as you go</span></div></div>
       <div class="row2 f">
         <label class="fld">Date<input type="date" id="dt" class="inp" value="${st.date}" max="${todayStr()}"></label>
         <label class="fld">Match type (optional)<select id="ty" class="inp"><option value="">None yet</option>${types.map(t => `<option value="${t.id}"${st.type === t.id ? ' selected' : ''}>${t.letter} · ${esc(t.meaning)}</option>`).join('')}</select></label>
       </div>
       <p class="err" id="dte" hidden></p>
-      <div class="counters"><span>Shot ${Math.min(n + 1, 60)} of 60</span><span>Total <strong>${tot}</strong> / 600</span><span>${missText(ms)}</span></div>
+      <div class="counters"><span>Shot ${Math.min(n + 1, 60)} of 60</span><span>Total <strong>${tot}</strong> / 600</span><span>${missText(ms)}${st.inner.length ? ` · ${st.inner.length}x` : ''}</span></div>
       <div class="grid">${grid}</div>
       <div class="keypad">${keys}</div>
       <label class="photo-add">${icon('camera')} <span>${photoBlob || (existing && st.hasPhoto) ? 'Replace the scorecard photo (kept as a record)' : 'Attach a photo of the scorecard (kept as a record)'}</span><input type="file" id="ph" accept="image/*" hidden></label>
@@ -280,17 +284,20 @@ async function entry(editId) {
   const nextEmpty = from => { for (let k = 1; k <= 60; k++) { const j = (from + k) % 60; if (st.shots[j] === null) return j; } return Math.min(from + 1, 59); };
   const press = k => {
     if (k === 'del') {
-      if (st.shots[st.cursor] !== null) st.shots[st.cursor] = null;
-      else if (st.cursor > 0) { st.cursor--; st.shots[st.cursor] = null; }
+      if (st.shots[st.cursor] !== null) { st.shots[st.cursor] = null; setX(st.cursor, false); }
+      else if (st.cursor > 0) { st.cursor--; st.shots[st.cursor] = null; setX(st.cursor, false); }
     } else {
-      st.shots[st.cursor] = Number(k);
+      st.shots[st.cursor] = k === 'x' ? 10 : Number(k);
+      setX(st.cursor, k === 'x');
       st.cursor = nextEmpty(st.cursor);
     }
     render(); persist();
   };
   const onKey = e => {
     if (!location.hash.startsWith('#/entry') || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-    if (/^[0-9]$/.test(e.key)) press(e.key === '0' ? '10' : e.key);
+    if (/^[0-9]$/.test(e.key)) press(e.key);
+    else if (e.key.toLowerCase() === 't') press('10');
+    else if (e.key.toLowerCase() === 'x') press('x');
     else if (e.key === '-' || e.key.toLowerCase() === 'm') press('0');
     else if (e.key === 'Backspace') press('del');
     else if (e.key === 'ArrowRight') { st.cursor = Math.min(59, st.cursor + 1); render(); }
@@ -299,14 +306,14 @@ async function entry(editId) {
   document.onkeydown = onKey;
 
   const cancel = async () => {
-    const changed = existing ? JSON.stringify(st.shots) !== JSON.stringify(existing.shots) || st.date !== existing.date || st.type !== (existing.type ?? null) || photoBlob : filled(st.shots) > 0 || photoBlob;
+    const changed = existing ? JSON.stringify(st.shots) !== JSON.stringify(existing.shots) || JSON.stringify(st.inner) !== JSON.stringify(existing.innerTens || []) || st.date !== existing.date || st.type !== (existing.type ?? null) || photoBlob : filled(st.shots) > 0 || photoBlob;
     if (changed && !(await confirmBox(existing ? 'Discard your changes?' : 'Discard this scorecard?', existing ? 'The match stays as it was.' : "The shots you've entered will be lost.", 'Discard', true))) return;
     await data.clearDraft();
     location.hash = existing ? `#/match/${existing.id}` : '#/';
   };
   const save = async () => {
     if (filled(st.shots) < 60) return;
-    const rec = await data.saveMatch({ ...(existing || {}), id: existing ? existing.id : uid(), date: st.date, type: st.type, shots: st.shots, reviewNotes: existing?.reviewNotes || [] });
+    const rec = await data.saveMatch({ ...(existing || {}), id: existing ? existing.id : uid(), date: st.date, type: st.type, shots: st.shots, innerTens: st.inner.filter(i => st.shots[i] === 10), reviewNotes: existing?.reviewNotes || [] });
     if (photoBlob) await data.setPhoto(rec.id, photoBlob);
     await data.clearDraft();
     toast(existing ? 'Match updated' : 'Match saved');
@@ -325,14 +332,14 @@ async function matchDetail(id) {
   for (let s = 0; s < 6; s++) {
     let st = 0; let rows = '';
     for (let r = 0; r < 2; r++) {
-      const vals = [0, 1, 2, 3, 4].map(p => m.shots[idx(s, r, p)]); st += vals.reduce((a, b) => a + b, 0);
-      rows += `<div class="trow">${vals.map(v => `<span class="${v === 0 ? 'miss' : ''}">${shotText(v)}</span>`).join('')}</div>`;
+      const ids = [0, 1, 2, 3, 4].map(p => idx(s, r, p)), vals = ids.map(i => m.shots[i]); st += vals.reduce((a, b) => a + b, 0);
+      rows += `<div class="trow">${ids.map(i => { const v = m.shots[i], x = (m.innerTens || []).includes(i); return `<span class="${v === 0 ? 'miss' : x ? 'inx' : ''}">${shotText(v, x)}</span>`; }).join('')}</div>`;
     }
     table += `<div class="tser"><span class="sl">S${s + 1}</span><div>${rows}</div><strong>${st}</strong></div>`;
   }
   const photoUrl = photo ? URL.createObjectURL(photo) : null;
   page(`<h1>Match · ${fmtDate(m.date)}</h1>
-    <div class="tiles three"><div class="tile acc"><span>of 600</span><strong>${tot}</strong></div><div class="tile"><span>per shot</span><strong>${(tot / 60).toFixed(1)}</strong></div><div class="tile"><span>${misses(m.shots) === 1 ? 'miss' : 'misses'}</span><strong>${misses(m.shots)}</strong></div></div>
+    <div class="tiles"><div class="tile acc"><span>of 600</span><strong>${tot}</strong></div><div class="tile"><span>per shot</span><strong>${(tot / 60).toFixed(1)}</strong></div><div class="tile"><span>${misses(m.shots) === 1 ? 'miss' : 'misses'}</span><strong>${misses(m.shots)}</strong></div><div class="tile"><span>inner 10s</span><strong>${innerCount(m)}</strong></div></div>
     <label class="fld">Match type<select id="ty" class="inp"><option value="">None yet</option>${types.map(t => `<option value="${t.id}"${m.type === t.id ? ' selected' : ''}>${t.letter} · ${esc(t.meaning)}</option>`).join('')}</select></label>
     <div class="card"><div class="card-h"><strong>Shots</strong><a class="icon-btn" href="#/entry/${m.id}" aria-label="Edit shots">${icon('pen')}</a></div><div class="stable">${table}</div></div>
     ${m.reviewNotes && m.reviewNotes.length ? `<div class="card"><strong>Review notes</strong>${m.reviewNotes.map(n => `<p class="hint">${esc(n)}</p>`).join('')}</div>` : ''}

@@ -120,6 +120,7 @@ export async function importAll(text) {
     const existing = await getMatch(m.id);
     if (existing && (existing.updatedAt || '') >= (m.updatedAt || '')) { skipped++; continue; }
     const { photo, ...rec } = m;
+    rec.innerTens = cleanInner(m);
     await tx('matches', 'readwrite', s => { s.put(rec); });
     if (photo) await setPhoto(m.id, await dataUrlToBlob(photo));
     existing ? updated++ : added++;
@@ -133,6 +134,11 @@ export async function importAll(text) {
 function validMatch(m) {
   return m && typeof m.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.date) && Array.isArray(m.shots) && m.shots.length === 60
     && m.shots.every(v => Number.isInteger(v) && v >= 0 && v <= 10);
+}
+// Inner 10s (10x): positions 0-59 of shots scored 10; counts as 10 in totals, kept for tie-breaks
+function cleanInner(m) {
+  const a = Array.isArray(m.innerTens) ? m.innerTens : [];
+  return [...new Set(a.filter(i => Number.isInteger(i) && i >= 0 && i < 60 && m.shots[i] === 10))].sort((x, y) => x - y);
 }
 
 export async function deleteEverything() {
